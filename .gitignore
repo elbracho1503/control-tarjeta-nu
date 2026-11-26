@@ -6,3 +6,4 @@ datos/
 .env
 *.key
 node_modules/
+.claude/
