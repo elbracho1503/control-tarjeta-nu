@@ -1,0 +1,8 @@
+# Nunca subir datos personales ni respaldos
+respaldo*.json
+*respaldo*.json
+*.backup.json
+datos/
+.env
+*.key
+node_modules/

@@ -1,0 +1,105 @@
+﻿
+OK     1. Compra nacional a 1 cuota
+   ✓ Corte donde se cobra                         2026-03-15   esperado 2026-03-15
+   ✓ Fecha límite                                 2026-03-25   esperado 2026-03-25
+   ✓ Días de plazo                                        20   esperado 20
+   ✓ Interés                                             $ 0   esperado $ 0
+   ✓ Factura cerrada                                $ 50.000   esperado $ 50.000
+   ✓ Días para pagar (hoy 20-mar)                          5   esperado 5
+
+OK     2. Compra nacional a 3 cuotas ($ 300.000)
+   ✓ Cuota 1: corte (10 días después)             2026-03-15   esperado 2026-03-15
+   ✓ Cuota 3: corte                               2026-05-15   esperado 2026-05-15
+   ✓ Cuota 1 interés (10 días s/ 300.000)            $ 2.129   esperado $ 2.129
+   ✓ Cuota 1 total                                 $ 102.129   esperado $ 102.129
+   ✓ Cuota 2 interés (30 días s/ 200.000)            $ 4.288   esperado $ 4.288
+   ✓ Cuota 2 total                                 $ 104.288   esperado $ 104.288
+   ✓ Cuota 3 interés (30 días s/ 100.000)            $ 2.144   esperado $ 2.144
+   ✓ Cuota 3 total                                 $ 102.144   esperado $ 102.144
+   ✓ Capital pendiente al final                          $ 0   esperado $ 0
+
+OK     3. Avances (interés desde el día 1; 2º del mes con costo)
+   ✓ Avance 1 interés (10 días)                      $ 1.419   esperado $ 1.419
+   ✓ Avance 1 costo (1º del mes gratis)                  $ 0   esperado $ 0
+   ✓ Avance 2 interés (7 días)                         $ 496   esperado $ 496
+   ✓ Avance 2 costo                                  $ 6.800   esperado $ 6.800
+   ✓ Factura cerrada                               $ 308.715   esperado $ 308.715
+
+OK     4. Compra el mismo día del corte (15-mar)
+   ✓ Corte donde se cobra (siguiente)             2026-04-15   esperado 2026-04-15
+   ✓ Fecha límite                                 2026-04-25   esperado 2026-04-25
+   ✓ Días de plazo                                        41   esperado 41
+   ✓ Va en el ciclo abierto                         $ 80.000   esperado $ 80.000
+   ✓ Factura cerrada (vacía)                             $ 0   esperado $ 0
+
+OK     5. Compra el día después del corte (16-mar)
+   ✓ Corte donde se cobra                         2026-04-15   esperado 2026-04-15
+   ✓ Días de plazo                                        40   esperado 40
+   ✓ Va en el ciclo abierto                         $ 80.000   esperado $ 80.000
+
+OK     6. Compra internacional a 1 cuota ($ 100.000)
+   ✓ Interés                                             $ 0   esperado $ 0
+   ✓ Comisión 0,45 % en 1ª cuota                       $ 450   esperado $ 450
+   ✓ Factura cerrada                               $ 100.450   esperado $ 100.450
+
+OK     7. Pago parcial de la factura
+   ✓ Factura cerrada                                $ 50.000   esperado $ 50.000
+   ✓ Pagado                                         $ 20.000   esperado $ 20.000
+   ✓ Faltan                                         $ 30.000   esperado $ 30.000
+   ✓ Estado                                           Faltan   esperado Faltan
+   ✓ Pago aplicado a factura cerrada                $ 20.000   esperado $ 20.000
+
+OK     8. Pago mayor que la factura
+   ✓ Cerrada · diferida 1-mar, cuota 1/3: capital      $ 100.000   esperado $ 100.000
+   ✓ Cerrada · diferida 1-mar, cuota 1/3: interés 14 días        $ 2.985   esperado $ 2.985
+   ✓ Cerrada · compra 5-mar, 1/1                    $ 50.000   esperado $ 50.000
+   ✓ Cerrada · TOTAL                               $ 152.985   esperado $ 152.985
+   ✓ Abierto · diferida 1-mar, cuota 2/3: capital      $ 100.000   esperado $ 100.000
+   ✓ Abierto · diferida 1-mar, cuota 2/3: interés 30 días        $ 4.288   esperado $ 4.288
+   ✓ Abierto · compra 17-mar, 1/1                   $ 40.000   esperado $ 40.000
+   ✓ Abierto · TOTAL antes del pago                $ 144.288   esperado $ 144.288
+   ✓ Pago 350.000 · 1) a factura cerrada           $ 152.985   esperado $ 152.985
+   ✓ Pago 350.000 · 2) a cuotas ciclo abierto      $ 143.244   esperado $ 143.244
+   ✓ Pago 350.000 · 3) a capital diferida           $ 53.771   esperado $ 53.771
+   ✓ Pago 350.000 · suma del reparto               $ 350.000   esperado $ 350.000
+   ✓ Estado factura cerrada                           Pagada   esperado Pagada
+   ✓ Ciclo abierto por pagar                             $ 0   esperado $ 0
+   ✓ Capital diferida restante                     $ 146.229   esperado $ 146.229
+   ✓ Saldo a favor                                       $ 0   esperado $ 0
+   ✓ Pago 400.000 · a capital (máx. disponible)      $ 100.000   esperado $ 100.000
+   ✓ Pago 400.000 · saldo a favor                    $ 4.662   esperado $ 4.662
+   ✓ Capital tras corte 15-abr                      $ 46.229   esperado $ 46.229
+
+OK     13. Abono a capital a mitad de ciclo (coincide con el simulador)
+   ✓ Pago a capital (mayor que 0)                         sí   esperado sí
+   ✓ Interés cuota 2 SIN abono (30 días s/ 200.000)        $ 4.288   esperado $ 4.288
+   ✓ Interés cuota 2 CON abono el 25-mar             $ 3.493   esperado $ 3.493
+   ✓ ¿El interés bajó?                                    sí   esperado sí
+   ✓ Simulador 25-mar sin abono: intereses           $ 1.419   esperado $ 1.419
+   ✓ Simulador 5-abr con abono: capital            $ 145.622   esperado $ 145.622
+   ✓ Simulador 5-abr con abono: intereses            $ 2.556   esperado $ 2.556
+   ✓ Simulador 14-abr (día 30) = interés de la cuota        $ 3.493   esperado $ 3.493
+
+OK     9. Cambio de tasa: la compra anterior conserva la suya
+   ✓ Compra con 28,99 %: interés                     $ 2.129   esperado $ 2.129
+   ✓ Compra con 32 %: interés                        $ 2.323   esperado $ 2.323
+
+OK     10. Fechas: día 31 en febrero y pago antes del corte
+   ✓ Corte día 31 en febrero                      2026-02-28   esperado 2026-02-28
+   ✓ Corte 28, pago 8 → mes siguiente             2026-04-08   esperado 2026-04-08
+   ✓ Corte 15, pago 25 → mismo mes                2026-03-25   esperado 2026-03-25
+
+OK     11. Alerta de abono (cupo $ 1.000.000, objetivo 30 %)
+   ✓ Deuda al corte                                $ 500.000   esperado $ 500.000
+   ✓ Abonar antes del corte                        $ 200.000   esperado $ 200.000
+   ✓ Tras abonar: deuda al corte                   $ 300.000   esperado $ 300.000
+   ✓ Tras abonar: alerta                                  no   esperado no
+   ✓ Cupo disponible                               $ 700.000   esperado $ 700.000
+
+OK     12. Simulador de pago anticipado
+   ✓ Capital pendiente (tras 2 cuotas)             $ 100.000   esperado $ 100.000
+   ✓ Días desde el último corte                            5   esperado 5
+   ✓ Intereses hasta 20-abr                            $ 354   esperado $ 354
+   ✓ Total para saldar                             $ 100.354   esperado $ 100.354
+
+13 casos, 13 correctos, 0 fallas.
