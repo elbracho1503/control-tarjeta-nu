@@ -593,7 +593,7 @@ function importar() {
     if (!r.ok) { aviso(r.error); return; }
     const n = r.datos.movimientos.length;
     const ok = await confirmar('¿Reemplazar los datos?',
-      `El respaldo tiene ${n} movimiento${n === 1 ? '' : 's'}${r.exportado ? ' y es del ' + fechaLarga(r.exportado.slice(0, 10), true) : ''}. Los datos que hay ahora en este celular se reemplazan y no se pueden recuperar.`,
+      `El respaldo tiene ${n} movimiento${n === 1 ? '' : 's'}${r.exportado ? ' y es del ' + fechaLarga(r.exportado.slice(0, 10), true) : ''}. Los datos que hay ahora en este celular se reemplazan. Antes se guarda una copia, por si necesitas deshacerlo desde Configuración.`,
       'Reemplazar', true);
     if (!ok) return;
     // Copia automática de lo que hay ahora, para poder deshacer
