@@ -13,7 +13,9 @@ import { existsSync } from 'node:fs';
 
 const raiz = resolve(new URL('..', import.meta.url).pathname.replace(/^\/([A-Za-z]:)/, '$1'));
 const capturas = process.argv[2] || tmpdir();
-const PUERTO = 5180, CDP = 9333;
+// Puertos distintos en cada corrida, para no chocar con un Chrome anterior que aún se esté cerrando
+const azar = Math.floor(Math.random() * 500);
+const PUERTO = 5200 + azar, CDP = 9400 + azar;
 const navegadores = [
   'C:/Program Files/Google/Chrome/Application/chrome.exe',
   'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
@@ -102,12 +104,16 @@ try {
   await enviar('Page.reload');
   await hasta('document.querySelector(".cifra")');
 
-  // 1) Service worker instalado y controlando la página
-  const swOk = await hasta('navigator.serviceWorker.controller !== null', 15000)
-    || (await enviar('Page.reload'), await hasta('navigator.serviceWorker.controller !== null', 10000));
+  // 1) Service worker instalado y controlando la página, SIN recargarla sola
+  await evaluar('window.__marca = "sin-recargar"');
+  const swOk = await hasta('navigator.serviceWorker.controller !== null', 15000);
   anotar('Service worker registrado y activo', swOk);
+  await espera(1000);
+  anotar('La primera instalación no recarga la página (no se pierde lo escrito)',
+    await evaluar('window.__marca === "sin-recargar"'));
   const cache = await evaluar('caches.keys().then(k => k.join(", "))');
-  anotar('Archivos guardados en caché', cache.includes('control-tarjeta-1.0.0'), cache);
+  const versionInicial = (await readFile(join(raiz, 'sw.js'), 'utf8')).match(/const VERSION = '([^']+)'/)[1];
+  anotar('Archivos guardados en caché', cache.includes('control-tarjeta-' + versionInicial), cache);
 
   // 2) Almacenamiento protegido (persist)
   await evaluar('document.querySelector("[data-ir=config]").click()');
@@ -116,14 +122,16 @@ try {
   const almacen = await evaluar('[...document.querySelectorAll(".tarjeta")].find(s => s.innerText.startsWith("Almacenamiento")).innerText.replace(/\\s+/g, " ")');
   anotar('Estado de almacenamiento visible en Configuración', /Protegido|No protegido|No disponible/.test(almacen), almacen);
   const version1 = await evaluar('document.querySelector(".pie").innerText');
-  anotar('Versión visible en Configuración', version1.includes('1.0.0'), version1);
+  anotar('Versión visible en Configuración', version1.includes(versionInicial), version1);
 
   // 3) Sin internet: se apaga el servidor y se recarga
   await new Promise(r => servidor.close(r));
   servidor.closeAllConnections?.();
   await enviar('Page.navigate', { url: URL_APP });
   const offline = await hasta('document.querySelector(".cifra") !== null', 8000);
-  const textoOffline = offline ? await evaluar('document.querySelector(".tarjeta").innerText.replace(/\\s+/g, " ")') : '';
+  const textoOffline = offline
+    ? await evaluar('document.querySelector(".tarjeta").innerText.replace(/\\s+/g, " ")')
+    : await evaluar('location.href + " | " + document.body.innerText.slice(0, 200)').catch(e => 'sin respuesta: ' + e.message);
   anotar('Abre sin internet (servidor apagado)', offline, textoOffline);
   await captura('pwa-1-sin-internet.png');
 
@@ -145,7 +153,7 @@ try {
   const movsDespues = await evaluar('JSON.parse(localStorage.getItem("control-tarjeta-nu:datos")).movimientos.length');
   anotar('Los datos se conservan al actualizar', movsAntes === movsDespues && movsDespues === 2, `${movsAntes} → ${movsDespues} movimientos`);
   const cache2 = await evaluar('caches.keys().then(k => k.join(", "))');
-  anotar('Se borró la caché vieja', !cache2.includes('1.0.0') && cache2.includes('1.0.1-prueba'), cache2);
+  anotar('Se borró la caché vieja', !cache2.includes('control-tarjeta-' + versionInicial + ',') && cache2 === 'control-tarjeta-1.0.1-prueba', cache2);
   console.log('\nCapturas en: ' + capturas + '  (' + rutaBanda + ')');
 } catch (e) {
   anotar('ERROR en la prueba', false, e.message);

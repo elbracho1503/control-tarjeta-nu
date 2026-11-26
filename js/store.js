@@ -84,6 +84,33 @@ export function leerRespaldo(texto) {
   return { ok: true, datos: migrar(obj.datos), exportado: obj.exportado };
 }
 
+// Copia de los datos que había antes de la última importación.
+const CLAVE_COPIA = CLAVE + ':antes-de-importar';
+
+// Guarda la copia. Devuelve false si no se pudo (y entonces no se debe importar).
+export function guardarCopiaAntesDeImportar(datos) {
+  try {
+    localStorage.setItem(CLAVE_COPIA, JSON.stringify({ guardado: new Date().toISOString(), datos }));
+    return true;
+  } catch {
+    return false;
+  }
+}
+// Devuelve { guardado, datos } o null si no hay copia.
+export function leerCopiaAntesDeImportar() {
+  try {
+    const txt = localStorage.getItem(CLAVE_COPIA);
+    if (!txt) return null;
+    const obj = JSON.parse(txt);
+    return obj && obj.datos ? { guardado: obj.guardado, datos: migrar(obj.datos) } : null;
+  } catch {
+    return null;
+  }
+}
+export function borrarCopiaAntesDeImportar() {
+  try { localStorage.removeItem(CLAVE_COPIA); } catch { /* nada */ }
+}
+
 // Pide al navegador que no borre los datos si falta espacio.
 // Devuelve 'protegido', 'no-protegido' o 'no-disponible'.
 export async function protegerAlmacenamiento() {

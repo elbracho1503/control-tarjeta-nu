@@ -145,31 +145,42 @@ caso('8. Pago mayor que la factura', ver => {
   ver('Abierto · compra 17-mar, 1/1', la2.total, 40000);
   ver('Abierto · TOTAL antes del pago', sinPago.abierto.total, 40000 + 100000 + I(200000, 30));
 
-  // Con el pago de $ 350.000 el 18-mar. El abono a capital baja el interés de
-  // la cuota 2/3: 3 días sobre 200.000 + 27 días sobre el capital nuevo.
-  // Cálculo independiente del reparto (se repite hasta que cuadra):
-  const abiertoCon = x => 40000 + 100000 + I(200000, 3) + I(200000 - x, 27);
-  let x = 0;
-  for (let k = 0; k < 20; k++) x = Math.min(100000, 350000 - cerrada - abiertoCon(x));
+  // REGLA: lo que pasa de la factura cerrada baja el capital de la diferida
+  // DESDE EL 18-MAR, también la parte que paga la cuota 2/3 (100.000).
+  // Interés de la cuota 2/3 = 3 días sobre 200.000 + 27 días sobre el capital real K.
+  // Al bajar el interés queda dinero libre, que también va a capital (misma regla),
+  // así que se repite el cálculo hasta que cuadra (cálculo independiente):
+  const R = 350000 - cerrada;
+  let extra = 0;
+  for (let k = 0; k < 50; k++) {
+    const K = 200000 - 100000 - extra;
+    extra = Math.min(100000, R - (40000 + 100000 + I(200000, 3) + I(K, 27)));
+  }
+  const K = 100000 - extra;
+  const interesCuota2 = I(200000, 3) + I(K, 27);
   const e = calcularEstado(t, [dif, c1, c2, p], '2026-03-20');
   const ap = e.pagos[0];
+  const lin2 = e.abierto.lineas.find(l => l.id === dif.id);
   ver('Pago 350.000 · 1) a factura cerrada', ap.aCerrada, cerrada);
-  ver('Pago 350.000 · 2) a cuotas ciclo abierto', ap.aAbierto, abiertoCon(x));
-  ver('Pago 350.000 · 3) a capital diferida', ap.aCapital[0]?.monto, x);
+  ver('Pago 350.000 · 2) a cuotas ciclo abierto', ap.aAbierto, 40000 + 100000 + interesCuota2);
+  ver('   de eso, capital cuota 2/3 (baja desde 18-mar)', ap.aCapitalCuotas[0]?.monto, 100000);
+  ver('Pago 350.000 · 3) a capital extra diferida', ap.aCapital[0]?.monto, extra);
   ver('Pago 350.000 · suma del reparto', ap.aCerrada + ap.aAbierto + ap.aCapital[0].monto, 350000);
+  ver('Capital real pendiente desde 18-mar (K)', e.compras.find(z => z.id === dif.id).capitalPendiente, K);
+  ver('Interés cuota 2/3: 3 d s/ 200.000 + 27 d s/ K', lin2.interes, interesCuota2);
   ver('Estado factura cerrada', e.cerrada.pagada ? 'Pagada' : 'Faltan', 'Pagada', txt);
   ver('Ciclo abierto por pagar', e.abierto.pendiente, 0);
-  ver('Capital diferida restante', e.compras.find(z => z.id === dif.id).capitalPendiente, 200000 - x);
   ver('Saldo a favor', e.saldoAFavor, 0);
 
-  // Pago que supera toda la deuda: lo que sobra queda como saldo a favor
+  // Pago que supera toda la deuda: capital queda en 0 desde el 18-mar
   const p2 = mov('pago', '2026-03-18', 400000);
   const e2 = calcularEstado(t, [dif, c1, c2, p2], '2026-03-20');
-  ver('Pago 400.000 · a capital (máx. disponible)', e2.pagos[0].aCapital[0]?.monto, 100000);
-  ver('Pago 400.000 · saldo a favor', e2.saldoAFavor, 400000 - cerrada - abiertoCon(100000) - 100000);
-  // Después del corte del 15-abr, queda el capital reducido
+  ver('Pago 400.000 · a capital extra (máx. disponible)', e2.pagos[0].aCapital[0]?.monto, 100000);
+  ver('Pago 400.000 · capital real pendiente', e2.compras.find(z => z.id === dif.id).capitalPendiente, 0);
+  ver('Pago 400.000 · saldo a favor', e2.saldoAFavor, 400000 - cerrada - (140000 + I(200000, 3)) - 100000);
+  // Después del corte del 15-abr, queda el capital K para la cuota 3/3
   const e3 = calcularEstado(t, [dif, c1, c2, p], '2026-04-20');
-  ver('Capital tras corte 15-abr', e3.compras.find(z => z.id === dif.id).capitalPendiente, 100000 - x);
+  ver('Capital tras corte 15-abr', e3.compras.find(z => z.id === dif.id).capitalPendiente, K);
 });
 
 caso('13. Abono a capital a mitad de ciclo (coincide con el simulador)', ver => {
@@ -177,20 +188,49 @@ caso('13. Abono a capital a mitad de ciclo (coincide con el simulador)', ver => 
   const dif = mov('nacional', '2026-03-05', 300000, 3);
   const p = mov('pago', '2026-03-25', 260000);
   const e = calcularEstado(t, [dif, p], '2026-03-26');
-  const x = e.pagos[0].aCapital[0]?.monto || 0;
+  // Cálculo independiente: cerrada 102.129; el resto paga la cuota 2/3
+  // (capital 100.000 baja desde el 25-mar) y lo demás va a capital extra.
+  const R = 260000 - (100000 + I(300000, 10));
+  let extra = 0;
+  for (let k = 0; k < 50; k++) extra = Math.min(100000, R - (100000 + I(200000, 10) + I(100000 - extra, 20)));
+  const K = 100000 - extra;
   const linea = e.abierto.lineas[0];
-  ver('Pago a capital (mayor que 0)', x > 0 ? 'sí' : 'no', 'sí', txt);
-  ver('Interés cuota 2 SIN abono (30 días s/ 200.000)', I(200000, 30), 4288);
-  ver('Interés cuota 2 CON abono el 25-mar', linea.interes, I(200000, 10) + I(200000 - x, 20));
+  ver('Pago a capital extra', e.pagos[0].aCapital[0]?.monto, extra);
+  ver('Capital real pendiente desde 25-mar', e.compras[0].capitalPendiente, K);
+  ver('Interés cuota 2 SIN pago (30 días s/ 200.000)', I(200000, 30), 4288);
+  ver('Interés cuota 2 CON pago el 25-mar', linea.interes, I(200000, 10) + I(K, 20));
   ver('¿El interés bajó?', linea.interes < I(200000, 30) ? 'sí' : 'no', 'sí', txt);
-  // Simulador: misma función por tramos
+  // Simulador: misma función por tramos, con el capital real
   const s0 = simularPagoAnticipado(t, [dif], dif.id, '2026-03-25');
-  ver('Simulador 25-mar sin abono: intereses', s0.intereses, I(200000, 10));
+  ver('Simulador 25-mar sin pago: intereses', s0.intereses, I(200000, 10));
   const s1 = simularPagoAnticipado(t, [dif, p], dif.id, '2026-04-05');
-  ver('Simulador 5-abr con abono: capital', s1.capitalPendiente, 200000 - x);
-  ver('Simulador 5-abr con abono: intereses', s1.intereses, I(200000, 10) + I(200000 - x, 11));
+  ver('Simulador 5-abr con pago: capital real', s1.capitalPendiente, K);
+  ver('Simulador 5-abr con pago: intereses', s1.intereses, I(200000, 10) + I(K, 11));
   const s2 = simularPagoAnticipado(t, [dif, p], dif.id, '2026-04-14');
   ver('Simulador 14-abr (día 30) = interés de la cuota', s2.intereses, linea.interes);
+});
+
+caso('14. Pago 18-mar de $ 350.000: interés y simulador sobre capital real', ver => {
+  const t = tarjeta();
+  const dif = mov('nacional', '2026-03-01', 300000, 3);
+  const c1 = mov('nacional', '2026-03-05', 50000);
+  const c2 = mov('nacional', '2026-03-17', 40000);
+  const p = mov('pago', '2026-03-18', 350000);
+  const movs = [dif, c1, c2, p];
+  const e = calcularEstado(t, movs, '2026-03-20');
+  const R = 350000 - (50000 + 100000 + I(300000, 14));
+  let extra = 0;
+  for (let k = 0; k < 50; k++) extra = Math.min(100000, R - (140000 + I(200000, 3) + I(100000 - extra, 27)));
+  const K = 100000 - extra;
+  ver('Capital real pendiente desde 18-mar', e.compras.find(z => z.id === dif.id).capitalPendiente, K);
+  const lin = e.abierto.lineas.find(l => l.id === dif.id);
+  ver('Interés del ciclo: 3 d s/ 200.000 + 27 d s/ capital real', lin.interes, I(200000, 3) + I(K, 27));
+  const s = simularPagoAnticipado(t, movs, dif.id, '2026-03-25');
+  ver('Simulador 25-mar: capital = capital real', s.capitalPendiente, K);
+  ver('Simulador 25-mar: interés 3 d s/ 200.000 + 7 d s/ real', s.intereses, I(200000, 3) + I(K, 7));
+  ver('Simulador 25-mar: total', s.total, K + I(200000, 3) + I(K, 7));
+  const sCorte = simularPagoAnticipado(t, movs, dif.id, '2026-04-14');
+  ver('Simulador 14-abr (día 30) = interés de la cuota', sCorte.intereses, lin.interes);
 });
 
 caso('9. Cambio de tasa: la compra anterior conserva la suya', ver => {

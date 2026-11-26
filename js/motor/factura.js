@@ -9,6 +9,7 @@ import {
 import { perfilDe } from '../perfiles/nu.js';
 
 const esCompra = m => m.tipo !== 'pago';
+const esDiferida = m => (m.cuotas || 1) >= 2;
 const suma = (lista, f) => lista.reduce((t, x) => t + f(x), 0);
 
 function estadoInicial(compras, tarjeta, perfil) {
@@ -19,7 +20,10 @@ function estadoInicial(compras, tarjeta, perfil) {
       primerCorte: corteDeCompra(c.fecha, tarjeta.diaCorte, perfil),
       td: tasaDiaria(c.tasaEA ?? tarjeta.tasaEA, perfil.baseDiasAnio),
       capital: c.monto,   // capital al inicio del periodo actual
-      abonos: [],         // abonos extra a capital dentro del periodo actual: { fecha, monto }
+      // Pagos que bajan el capital dentro del periodo actual, desde su fecha:
+      //  tipo 'cuota' = pago adelantado del capital de la cuota del ciclo abierto
+      //  tipo 'extra' = abono a capital por encima de la cuota
+      abonos: [],         // { fecha, monto, tipo, pago }
       cuotasFacturadas: 0,
       ultimoCorte: null,
       cuotas: [],
@@ -28,7 +32,11 @@ function estadoInicial(compras, tarjeta, perfil) {
   return st;
 }
 
-const capitalVivo = s => s.capital - suma(s.abonos, a => a.monto);
+const extras = s => suma(s.abonos.filter(a => a.tipo === 'extra'), a => a.monto);
+// Capital con el que se calcula la cuota programada (monto / cuotas)
+const capitalProgramado = s => s.capital - extras(s);
+// Capital realmente pendiente hoy (lo que genera interés)
+const capitalReal = s => s.capital - suma(s.abonos, a => a.monto);
 
 // Periodo de interés de la cuota en curso: inicio y número de días.
 function periodo(s, corte, perfil) {
@@ -37,7 +45,7 @@ function periodo(s, corte, perfil) {
     : { inicio: s.ultimoCorte, dias: perfil.diasMesSiguiente };
 }
 
-// Interés del periodo, partido por días si hubo abonos a capital.
+// Interés del periodo, partido por tramos si hubo pagos que bajaron el capital.
 function interesDelPeriodo(s, corte, perfil) {
   const { inicio, dias } = periodo(s, corte, perfil);
   if (!s.abonos.length) {
@@ -53,11 +61,11 @@ function interesDelPeriodo(s, corte, perfil) {
 function cuotaDe(s, corte, todos, tarjeta, perfil) {
   const c = s.mov;
   const n = Math.max(1, c.cuotas || 1);
-  const vivo = capitalVivo(s);
-  if (s.primerCorte > corte || vivo <= 0 || s.cuotasFacturadas >= n) return null;
+  const prog = capitalProgramado(s);
+  if (s.primerCorte > corte || prog <= 0 || s.cuotasFacturadas >= n) return null;
   const i = s.cuotasFacturadas;
   const interes = perfil.cobraInteres(c) ? interesDelPeriodo(s, corte, perfil) : 0;
-  const capital = abonoCapital(c.monto, n, vivo, i === n - 1);
+  const capital = abonoCapital(c.monto, n, prog, i === n - 1);
   let cargos = 0;
   if (i === 0) {
     cargos += perfil.cargoAvance(c, todos, tarjeta.tarifas);
@@ -89,7 +97,8 @@ function armarFactura(corte, estado, todos, tarjeta, perfil, filtro = () => true
 function cerrarFactura(f, estado) {
   const porId = Object.fromEntries(f.lineas.map(l => [l.id, l]));
   for (const s of Object.values(estado)) {
-    s.capital = capitalVivo(s);
+    // Los abonos 'cuota' eran el pago adelantado de esta cuota: ya están en l.capital.
+    s.capital = capitalProgramado(s);
     s.abonos = [];
     const l = porId[s.mov.id];
     if (!l) continue;
@@ -100,13 +109,67 @@ function cerrarFactura(f, estado) {
   }
 }
 
-// Capital de compras diferidas que se puede abonar (sin contar el abono
-// que ya va en la cuota del ciclo abierto).
-function diferidasDisponibles(estado, vista, hastaFecha) {
+// Cuánto capital de cada línea queda cubierto con `monto` pagado al ciclo abierto.
+// Orden: cuota de manejo, luego cada compra de la más antigua a la más nueva
+// (primero intereses y cargos, después capital).
+function capitalCubierto(vista, monto) {
+  let r = Math.max(0, monto - vista.cuotaManejo);
+  const cap = {};
+  for (const l of vista.lineas) {
+    r -= Math.min(r, l.interes + l.cargos);
+    const c = Math.min(r, l.capital);
+    r -= c;
+    cap[l.id] = c;
+  }
+  return cap;
+}
+
+// Capital de compras diferidas que se puede abonar por encima de su cuota del
+// ciclo abierto (sin contar los abonos extra del pago que se está calculando).
+function diferidasDisponibles(estado, vista, hastaFecha, pagoId) {
   const previsto = Object.fromEntries(vista.lineas.map(l => [l.id, l.capital]));
   return Object.values(estado)
-    .filter(s => (s.mov.cuotas || 1) >= 2 && s.mov.fecha <= hastaFecha)
-    .map(s => ({ id: s.mov.id, fecha: s.mov.fecha, capital: capitalVivo(s) - (previsto[s.mov.id] || 0) }));
+    .filter(s => esDiferida(s.mov) && s.mov.fecha <= hastaFecha)
+    .map(s => {
+      const otrosExtras = suma(s.abonos.filter(a => a.tipo === 'extra' && a.pago !== pagoId), a => a.monto);
+      return { id: s.mov.id, fecha: s.mov.fecha, capital: s.capital - otrosExtras - (previsto[s.mov.id] || 0) };
+    });
+}
+
+// Reparte un pago. Como bajar el capital baja el interés del ciclo abierto, y ese
+// dinero liberado sigue la misma regla (va a capital), se repite hasta que cuadra.
+function repartirPago(p, corte, estado, todos, tarjeta, perfil, facturas, credito) {
+  const hasta = m => m.fecha <= p.fecha;
+  const quitar = () => { for (const s of Object.values(estado)) s.abonos = s.abonos.filter(a => a.pago !== p.id); };
+  const poner = abonos => { for (const a of abonos) estado[a.id].abonos.push({ fecha: p.fecha, monto: a.monto, tipo: a.tipo, pago: p.id }); };
+  let tentativos = [], r = null, clave = '';
+  for (let k = 0; k < 25; k++) {
+    quitar();
+    poner(tentativos);
+    const vista = armarFactura(corte, estado, todos, tarjeta, perfil, hasta);
+    r = perfil.aplicarPago(p.monto, {
+      pendienteCerrada: suma(facturas, f => f.pendiente),
+      pendienteAbierto: Math.max(0, vista.total - credito),
+      diferidas: diferidasDisponibles(estado, vista, p.fecha, p.id),
+    });
+    const antes = capitalCubierto(vista, credito);
+    const despues = capitalCubierto(vista, credito + r.aAbierto);
+    const nuevos = [];
+    for (const l of vista.lineas) {
+      if (!esDiferida(estado[l.id].mov)) continue;
+      const c = (despues[l.id] || 0) - (antes[l.id] || 0);
+      if (c > 0) nuevos.push({ id: l.id, monto: c, tipo: 'cuota' });
+    }
+    for (const a of r.aCapital) nuevos.push({ id: a.id, monto: a.monto, tipo: 'extra' });
+    const nuevaClave = JSON.stringify(nuevos);
+    tentativos = nuevos;
+    if (nuevaClave === clave) break;
+    clave = nuevaClave;
+  }
+  quitar();
+  poner(tentativos);
+  r.aCapitalCuotas = tentativos.filter(a => a.tipo === 'cuota').map(({ id, monto }) => ({ id, monto }));
+  return r;
 }
 
 // Estado completo de una tarjeta en la fecha `hoy`.
@@ -128,48 +191,16 @@ export function calcularEstado(tarjeta, movimientos, hoy) {
   const aplicaciones = [];  // cómo se repartió cada pago
   let credito = 0;          // dinero abonado al ciclo abierto (o saldo a favor)
 
-  const abonarCapital = (lista, fecha) => {
-    for (const a of lista) estado[a.id].abonos.push({ fecha, monto: a.monto });
-  };
-
   for (let corte = inicio; corte <= abierto; corte = corteSiguiente(corte, tarjeta.diaCorte)) {
     // 1) Pagos hechos durante este ciclo
     for (const p of pagos.filter(p => cicloPago(p) === corte && p.fecha <= hoy)) {
-      const hasta = m => m.fecha <= p.fecha;
-      const vista = armarFactura(corte, estado, todos, tarjeta, perfil, hasta);
-      const r = perfil.aplicarPago(p.monto, {
-        pendienteCerrada: suma(facturas, f => f.pendiente),
-        pendienteAbierto: Math.max(0, vista.total - credito),
-        diferidas: diferidasDisponibles(estado, vista, p.fecha),
-      });
+      const r = repartirPago(p, corte, estado, todos, tarjeta, perfil, facturas, credito);
       let x = r.aCerrada;
       for (const f of facturas) {
         const y = Math.min(x, f.pendiente);
         f.pendiente -= y; f.pagado += y; x -= y;
       }
       credito += r.aAbierto + r.sobrante;
-      abonarCapital(r.aCapital, p.fecha);
-
-      // El abono a capital baja el interés del ciclo abierto. Lo que quedó
-      // pagado de más en ese ciclo se pasa también a capital (misma regla).
-      for (let k = 0; k < 6; k++) {
-        const v2 = armarFactura(corte, estado, todos, tarjeta, perfil, hasta);
-        const exceso = Math.min(credito - v2.total, r.aAbierto);
-        if (exceso <= 0) break;
-        const r2 = perfil.aplicarPago(exceso, {
-          pendienteCerrada: 0, pendienteAbierto: 0,
-          diferidas: diferidasDisponibles(estado, v2, p.fecha),
-        });
-        const movido = exceso - r2.sobrante;
-        if (movido <= 0) break;
-        credito -= movido;
-        r.aAbierto -= movido;
-        abonarCapital(r2.aCapital, p.fecha);
-        for (const a of r2.aCapital) {
-          const prev = r.aCapital.find(z => z.id === a.id);
-          if (prev) prev.monto += a.monto; else r.aCapital.push({ ...a });
-        }
-      }
       aplicaciones.push({ id: p.id, fecha: p.fecha, monto: p.monto, ...r });
     }
     if (corte === abierto) break;
@@ -191,15 +222,15 @@ export function calcularEstado(tarjeta, movimientos, hoy) {
   const abonadoAbierto = Math.min(credito, fAbierta.total);
   const saldoAFavor = credito - abonadoAbierto;
 
-  const capitalActual = suma(Object.values(estado), capitalVivo);
+  const capitalProg = suma(Object.values(estado), capitalProgramado);
   const abonoAbierto = suma(fAbierta.lineas, l => l.capital);
   const pendienteCerradas = fCerrada.pendiente + pendientesAnteriores;
   const pendienteAbierto = fAbierta.total - abonadoAbierto;
 
   // Deuda total al próximo corte = lo que falte de facturas cerradas
   // + lo que falte del ciclo abierto + capital diferido que sigue después.
-  const deudaAlCorte = Math.max(0, pendienteCerradas + pendienteAbierto + (capitalActual - abonoAbierto) - saldoAFavor);
-  const cupoUsado = Math.max(0, pendienteCerradas + capitalActual - credito);
+  const deudaAlCorte = Math.max(0, pendienteCerradas + pendienteAbierto + (capitalProg - abonoAbierto) - saldoAFavor);
+  const cupoUsado = Math.max(0, pendienteCerradas + capitalProg - credito);
   const objetivoMonto = Math.round(tarjeta.cupo * tarjeta.objetivoUso);
 
   const resumenCompras = Object.values(estado).map(s => {
@@ -210,11 +241,11 @@ export function calcularEstado(tarjeta, movimientos, hoy) {
       limitePrimerPago: limite,
       diasPlazo: diasEntre(s.mov.fecha, limite),
       cuotasFacturadas: s.cuotasFacturadas,
-      capitalPendiente: capitalVivo(s),
-      // Para el simulador: inicio del periodo de interés y abonos en curso
+      capitalPendiente: capitalReal(s),
+      // Para el simulador: inicio del periodo de interés y pagos en curso
       inicioPeriodo: s.cuotasFacturadas === 0 ? s.mov.fecha : s.ultimoCorte,
       capitalInicioPeriodo: s.capital,
-      abonosPeriodo: s.abonos.map(a => ({ ...a })),
+      abonosPeriodo: s.abonos.map(a => ({ fecha: a.fecha, monto: a.monto, tipo: a.tipo })),
       cuotas: s.cuotas,
     };
   });
@@ -251,9 +282,9 @@ export function calcularEstado(tarjeta, movimientos, hoy) {
   };
 }
 
-// Simulador de pago anticipado: capital pendiente de una compra + intereses
-// desde el inicio de su periodo hasta `fechaPago`. Usa la misma función de
-// interés por tramos que el motor, así un abono a capital se cuenta igual.
+// Simulador de pago anticipado: capital realmente pendiente de una compra
+// + intereses por tramos desde el inicio de su periodo hasta `fechaPago`.
+// Usa la misma función de interés por tramos que el motor.
 export function simularPagoAnticipado(tarjeta, movimientos, compraId, fechaPago) {
   const perfil = perfilDe(tarjeta);
   const mov = movimientos.find(m => m.id === compraId);

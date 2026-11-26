@@ -203,6 +203,7 @@ h2 { font-size: 1rem; }
 .intro { color: var(--texto-suave); margin: 8px 0 20px; }
 .aparte { margin-top: 32px; padding-top: 16px; border-top: 1px solid var(--borde); color: var(--texto-suave); font-size: .92rem; }
 .aparte .btn { width: 100%; }
+.aparte-chico { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--borde); }
 
 /* Hoja (pantalla encima) */
 .hoja { position: fixed; inset: 0; z-index: 20; background: rgba(20, 24, 30, .35); display: flex; align-items: flex-end; justify-content: center; }

@@ -6,6 +6,7 @@ import { hoyTexto, diasEntre, corteDeCompra, corteDelMes, aFecha, aTexto } from 
 import { perfilDe, perfilNu } from './perfiles/nu.js';
 import {
   cargar, guardar, nuevoId, armarRespaldo, leerRespaldo, protegerAlmacenamiento, CATEGORIAS,
+  guardarCopiaAntesDeImportar, leerCopiaAntesDeImportar, borrarCopiaAntesDeImportar,
 } from './store.js';
 import { pesos, miles, numPct, porcentaje, leerPesos, leerPorcentaje, fechaLarga, fechaCorta, esc } from './formato.js';
 import { icono } from './iconos.js';
@@ -304,6 +305,7 @@ function itemMovimiento(m) {
 function vistaConfig() {
   const t = tarjeta();
   const ult = datos.ui.ultimoRespaldo;
+  const copiaImport = leerCopiaAntesDeImportar();
   const almacen = {
     'protegido': '<span class="estado ok">Protegido</span> El navegador no borrará estos datos para liberar espacio.',
     'no-protegido': '<span class="estado alerta">No protegido</span> El navegador podría borrar los datos si el celular se queda sin espacio. Instalar la app en la pantalla de inicio ayuda. Guarda respaldos seguido.',
@@ -352,6 +354,10 @@ function vistaConfig() {
       <button class="btn sec" data-accion="importar">Importar respaldo</button>
     </div>
     <p class="sub">El archivo queda en tus descargas. Guárdalo en un lugar seguro: tiene tus datos de la tarjeta.</p>
+    ${copiaImport ? `<div class="aparte-chico">
+      <p class="sub">Antes de la última importación (${fechaLarga(copiaImport.guardado.slice(0, 10), true)}) se guardó una copia de tus datos.</p>
+      <button class="btn sec" data-accion="deshacer-importacion">Deshacer última importación</button>
+    </div>` : ''}
   </section>
 
   <section class="tarjeta">
@@ -590,15 +596,36 @@ function importar() {
       `El respaldo tiene ${n} movimiento${n === 1 ? '' : 's'}${r.exportado ? ' y es del ' + fechaLarga(r.exportado.slice(0, 10), true) : ''}. Los datos que hay ahora en este celular se reemplazan y no se pueden recuperar.`,
       'Reemplazar', true);
     if (!ok) return;
+    // Copia automática de lo que hay ahora, para poder deshacer
+    if (!guardarCopiaAntesDeImportar(datos)) {
+      aviso('No se pudo guardar una copia de tus datos actuales. No se importó nada.');
+      return;
+    }
     datos = r.datos;
     datos.ui.asistenteCompleto = datos.tarjetas.length > 0;
     datos.ui.ultimoRespaldo = r.exportado || datos.ui.ultimoRespaldo;
     guardarTodo();
     pantalla = 'inicio';
     render();
-    aviso('Respaldo importado.');
+    aviso('Respaldo importado. Si te equivocaste, en Configuración puedes deshacerlo.');
   };
   inp.click();
+}
+
+async function deshacerImportacion() {
+  const copia = leerCopiaAntesDeImportar();
+  if (!copia) { aviso('No hay ninguna importación para deshacer.'); render(); return; }
+  const n = copia.datos.movimientos.length;
+  const ok = await confirmar('¿Deshacer la última importación?',
+    `Vuelven los datos que tenías antes de importar (${n} movimiento${n === 1 ? '' : 's'}). Los datos importados se reemplazan.`,
+    'Deshacer importación', true);
+  if (!ok) return;
+  datos = copia.datos;
+  guardarTodo();
+  borrarCopiaAntesDeImportar();
+  pantalla = 'config';
+  render();
+  aviso('Se recuperaron los datos de antes de importar.');
 }
 
 // ---------------------------------------------------------------- acciones
@@ -756,7 +783,9 @@ const acciones = {
 
   exportar,
   importar,
+  'deshacer-importacion': deshacerImportacion,
   actualizar: () => {
+    pidioActualizar = true;
     const w = registro?.waiting;
     if (w) w.postMessage('ACTUALIZAR'); else location.reload();
   },
@@ -814,6 +843,7 @@ document.addEventListener('keydown', ev => {
 
 // ---------------------------------------------------------------- PWA: actualizaciones y almacenamiento
 let registro = null;
+let pidioActualizar = false;
 function mostrarActualizacion() { $('#actualizar').hidden = false; }
 
 if ('serviceWorker' in navigator) {
@@ -830,9 +860,11 @@ if ('serviceWorker' in navigator) {
       if (document.visibilityState === 'visible') reg.update().catch(() => {});
     });
   }).catch(() => {});
+  // Solo se recarga cuando la persona tocó "Actualizar". La primera vez que se
+  // instala el service worker no se recarga, para no borrar lo que esté escribiendo.
   let recargando = false;
   navigator.serviceWorker.addEventListener('controllerchange', () => {
-    if (recargando) return;
+    if (recargando || !pidioActualizar) return;
     recargando = true;
     location.reload(); // los datos están en LocalStorage: no se pierden
   });

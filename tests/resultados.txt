@@ -59,26 +59,38 @@ OK     8. Pago mayor que la factura
    ✓ Abierto · compra 17-mar, 1/1                   $ 40.000   esperado $ 40.000
    ✓ Abierto · TOTAL antes del pago                $ 144.288   esperado $ 144.288
    ✓ Pago 350.000 · 1) a factura cerrada           $ 152.985   esperado $ 152.985
-   ✓ Pago 350.000 · 2) a cuotas ciclo abierto      $ 143.244   esperado $ 143.244
-   ✓ Pago 350.000 · 3) a capital diferida           $ 53.771   esperado $ 53.771
+   ✓ Pago 350.000 · 2) a cuotas ciclo abierto      $ 141.278   esperado $ 141.278
+   ✓    de eso, capital cuota 2/3 (baja desde 18-mar)      $ 100.000   esperado $ 100.000
+   ✓ Pago 350.000 · 3) a capital extra diferida       $ 55.737   esperado $ 55.737
    ✓ Pago 350.000 · suma del reparto               $ 350.000   esperado $ 350.000
+   ✓ Capital real pendiente desde 18-mar (K)        $ 44.263   esperado $ 44.263
+   ✓ Interés cuota 2/3: 3 d s/ 200.000 + 27 d s/ K        $ 1.278   esperado $ 1.278
    ✓ Estado factura cerrada                           Pagada   esperado Pagada
    ✓ Ciclo abierto por pagar                             $ 0   esperado $ 0
-   ✓ Capital diferida restante                     $ 146.229   esperado $ 146.229
    ✓ Saldo a favor                                       $ 0   esperado $ 0
-   ✓ Pago 400.000 · a capital (máx. disponible)      $ 100.000   esperado $ 100.000
-   ✓ Pago 400.000 · saldo a favor                    $ 4.662   esperado $ 4.662
-   ✓ Capital tras corte 15-abr                      $ 46.229   esperado $ 46.229
+   ✓ Pago 400.000 · a capital extra (máx. disponible)      $ 100.000   esperado $ 100.000
+   ✓ Pago 400.000 · capital real pendiente               $ 0   esperado $ 0
+   ✓ Pago 400.000 · saldo a favor                    $ 6.590   esperado $ 6.590
+   ✓ Capital tras corte 15-abr                      $ 44.263   esperado $ 44.263
 
 OK     13. Abono a capital a mitad de ciclo (coincide con el simulador)
-   ✓ Pago a capital (mayor que 0)                         sí   esperado sí
-   ✓ Interés cuota 2 SIN abono (30 días s/ 200.000)        $ 4.288   esperado $ 4.288
-   ✓ Interés cuota 2 CON abono el 25-mar             $ 3.493   esperado $ 3.493
+   ✓ Pago a capital extra                           $ 55.823   esperado $ 55.823
+   ✓ Capital real pendiente desde 25-mar            $ 44.177   esperado $ 44.177
+   ✓ Interés cuota 2 SIN pago (30 días s/ 200.000)        $ 4.288   esperado $ 4.288
+   ✓ Interés cuota 2 CON pago el 25-mar              $ 2.048   esperado $ 2.048
    ✓ ¿El interés bajó?                                    sí   esperado sí
-   ✓ Simulador 25-mar sin abono: intereses           $ 1.419   esperado $ 1.419
-   ✓ Simulador 5-abr con abono: capital            $ 145.622   esperado $ 145.622
-   ✓ Simulador 5-abr con abono: intereses            $ 2.556   esperado $ 2.556
-   ✓ Simulador 14-abr (día 30) = interés de la cuota        $ 3.493   esperado $ 3.493
+   ✓ Simulador 25-mar sin pago: intereses            $ 1.419   esperado $ 1.419
+   ✓ Simulador 5-abr con pago: capital real         $ 44.177   esperado $ 44.177
+   ✓ Simulador 5-abr con pago: intereses             $ 1.764   esperado $ 1.764
+   ✓ Simulador 14-abr (día 30) = interés de la cuota        $ 2.048   esperado $ 2.048
+
+OK     14. Pago 18-mar de $ 350.000: interés y simulador sobre capital real
+   ✓ Capital real pendiente desde 18-mar            $ 44.263   esperado $ 44.263
+   ✓ Interés del ciclo: 3 d s/ 200.000 + 27 d s/ capital real        $ 1.278   esperado $ 1.278
+   ✓ Simulador 25-mar: capital = capital real       $ 44.263   esperado $ 44.263
+   ✓ Simulador 25-mar: interés 3 d s/ 200.000 + 7 d s/ real          $ 645   esperado $ 645
+   ✓ Simulador 25-mar: total                        $ 44.908   esperado $ 44.908
+   ✓ Simulador 14-abr (día 30) = interés de la cuota        $ 1.278   esperado $ 1.278
 
 OK     9. Cambio de tasa: la compra anterior conserva la suya
    ✓ Compra con 28,99 %: interés                     $ 2.129   esperado $ 2.129
@@ -102,4 +114,4 @@ OK     12. Simulador de pago anticipado
    ✓ Intereses hasta 20-abr                            $ 354   esperado $ 354
    ✓ Total para saldar                             $ 100.354   esperado $ 100.354
 
-13 casos, 13 correctos, 0 fallas.
+14 casos, 14 correctos, 0 fallas.
