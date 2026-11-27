@@ -1,18 +1,25 @@
-/* Paleta sobria: un color principal (azul marino). Rojo solo para alertas, verde solo para pagado. */
+/* Diseño "B": azul marino + blanco, acento azul vivo.
+   Ámbar suave solo para alertas, rojo solo para un monto o ícono pequeño, verde suave solo para "Pagada". */
 :root {
-  --fondo: #F4F5F7;
+  --fondo: #EEF3F9;
   --superficie: #FFFFFF;
-  --texto: #22262B;
-  --texto-suave: #5C636D;
-  --borde: #DCE0E5;
-  --principal: #1F3A5F;
-  --principal-hover: #182E4B;
-  --principal-claro: #E8EDF4;
-  --alerta: #B3261E;
-  --alerta-fondo: #FBEDEC;
-  --ok: #1E7B4C;
-  --ok-fondo: #E9F4EE;
-  --radio: 10px;
+  --texto: #142033;
+  --texto-suave: #5E6B80;
+  --borde: #DFE6F0;
+  --principal: #0A1F44;
+  --principal-hover: #112B5C;
+  --principal-claro: #E6EEFB;
+  --factura: #112E63;
+  --acento: #2F7BF5;
+  --acento-claro: #E3EDFE;
+  --alerta: #C0362C;          /* solo números o íconos pequeños */
+  --alerta-fondo: #FFF8EB;
+  --alerta-borde: #F2C46D;
+  --alerta-icono: #B54708;
+  --ok: #16885A;
+  --ok-fondo: #E3F6EC;
+  --radio: 16px;
+  --sombra: 0 2px 10px rgba(10, 31, 68, .06);
   --nav-alto: 64px;
 }
 * { box-sizing: border-box; }
@@ -311,3 +318,131 @@ body.con-hoja .toast { bottom: calc(90px + env(safe-area-inset-bottom)); }
   display: flex; justify-content: space-between; align-items: center;
   padding: calc(6px + env(safe-area-inset-top)) 16px 6px; font-size: .95rem;
 }
+
+/* =====================================================================
+   Tema azul y blanco (propuesta B, con alertas en ámbar suave)
+   ===================================================================== */
+.encabezado {
+  background: var(--principal); color: #fff; border-bottom: 0;
+  font-size: 1.1rem; font-weight: 700; padding-bottom: 12px;
+}
+/* En Inicio, franja azul detrás de la factura */
+body[data-pantalla="inicio"] .encabezado { padding-bottom: 6px; }
+body[data-pantalla="inicio"] { background: linear-gradient(var(--principal) 0 230px, var(--fondo) 230px); }
+
+.tarjeta { border: 0; border-radius: var(--radio); box-shadow: var(--sombra); padding: 18px 18px 16px; margin-bottom: 14px; }
+.tarjeta > h2 { font-size: 1.05rem; }
+.cab h2 { font-size: .85rem; font-weight: 600; color: var(--texto-suave); }
+.cifra { color: var(--texto); font-size: 2.1rem; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
+.etq-estimado {
+  border: 0; background: var(--acento-claro); color: var(--acento); border-radius: 999px;
+  padding: 2px 9px; font-size: .66rem; font-weight: 600;
+}
+
+/* Bloque de la factura cerrada */
+.tarjeta.factura {
+  background: var(--factura); color: #fff; border-top: 3px solid var(--acento);
+  box-shadow: 0 8px 24px rgba(5, 15, 35, .25);
+}
+.factura .cab h2 { color: #A9C2EC; }
+.factura .cifra { color: #fff; font-size: 2.6rem; }
+.factura .sub { color: #C3D3EE; }
+.factura .etq-estimado { background: rgba(255, 255, 255, .14); color: #DCE7FA; }
+.factura .estado { display: inline-block; border-radius: 999px; padding: 4px 12px; font-size: .9rem; margin-right: 8px; }
+.factura .estado.ok { background: var(--ok-fondo); color: var(--ok); }
+.factura .estado.alerta { background: #fff; color: var(--alerta); }
+.factura .sub.txt-alerta { color: #FFC9C2; }
+.factura .btn { border-radius: 999px; }
+/* Factura por pagar: botón azul relleno. Factura pagada: solo borde azul. */
+.factura .btn.acento { background: var(--acento); color: #fff; border-color: var(--acento); }
+.factura .btn.borde { background: transparent; color: #CFE0FF; border: 1.5px solid var(--acento); }
+
+.barra { height: 10px; background: var(--acento-claro); border-radius: 999px; }
+.barra span { background: var(--acento); border-radius: 999px; }
+
+/* Alerta de abono: ámbar muy claro, ícono de color, texto oscuro; solo el monto en color */
+.alerta-abono {
+  position: relative; background: var(--alerta-fondo); border: 1px solid var(--alerta-borde);
+  border-radius: var(--radio); padding: 16px 16px 16px 50px; color: var(--texto);
+}
+.alerta-abono::before {
+  content: ""; position: absolute; left: 16px; top: 17px; width: 22px; height: 22px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B54708' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 3l9.5 16.5h-19z'/%3E%3Cpath d='M12 10v4M12 17h.01'/%3E%3C/svg%3E") no-repeat center / contain;
+}
+.alerta-abono strong { color: var(--texto); }
+.alerta-abono .monto-alerta { color: var(--alerta); font-variant-numeric: tabular-nums; }
+.alerta-abono .btn { margin-top: 10px; }
+
+.aviso {
+  border: 1px solid var(--alerta-borde); border-left: 4px solid var(--alerta-icono);
+  border-radius: var(--radio); background: var(--alerta-fondo); box-shadow: none;
+}
+.aviso-chico { border-left-color: var(--alerta-icono); background: var(--alerta-fondo); border-radius: 8px; padding: 8px 12px; }
+
+/* Botones */
+.btn { border-radius: 999px; }
+.btn.pri { background: var(--principal); }
+.btn.pri:hover { background: var(--principal-hover); }
+.btn.pri:disabled { background: #AEB9CC; }
+.btn.sec { color: var(--acento); border-color: var(--acento-claro); background: var(--acento-claro); }
+.btn.grande { min-height: 58px; font-size: 1.08rem; box-shadow: 0 6px 16px rgba(10, 31, 68, .18); }
+.btn.grande:disabled { box-shadow: none; }
+.btn-txt { color: var(--acento); }
+.btn-txt.peligro { color: var(--alerta); }
+.chip { color: var(--acento); border-color: var(--acento-claro); background: var(--acento-claro); }
+
+/* Gastos rápidos */
+.titulo-seccion { font-size: .85rem; color: var(--texto); }
+.atajo { border: 0; border-radius: 14px; box-shadow: var(--sombra); border-left: 4px solid var(--acento); }
+.atajo strong { color: var(--principal); font-size: 1.05rem; }
+.atajo:active { background: var(--acento-claro); }
+
+.recordatorios { border: 0; border-radius: var(--radio); box-shadow: var(--sombra); }
+
+/* Navegación */
+.nav { border-top: 0; box-shadow: 0 -4px 16px rgba(10, 31, 68, .06); }
+.nav button[aria-current="page"] { color: var(--acento); }
+.nav button[aria-current="page"] .ico {
+  background: var(--acento-claro); border-radius: 999px; padding: 2px 14px; box-sizing: content-box;
+}
+
+/* Movimientos */
+.lista { border: 0; border-radius: var(--radio); box-shadow: var(--sombra); }
+.mov-ico { background: var(--acento-claro); color: var(--acento); border-radius: 12px; }
+.mov-ico.es-pago { background: var(--ok-fondo); color: var(--ok); }
+.grupo { font-size: .85rem; }
+
+/* Formularios */
+.campo-entrada { border-radius: 12px; border-color: var(--borde); }
+.campo-entrada:focus-within { border-color: var(--acento); box-shadow: 0 0 0 3px var(--acento-claro); }
+.nota { background: var(--acento-claro); }
+.fila-edit > input, .fila-edit select, .fila-rec textarea { border-radius: 10px; }
+.interruptor input { accent-color: var(--acento); }
+.barra-pasos { background: var(--acento-claro); }
+.barra-pasos span { background: var(--acento); }
+
+/* Hojas (Nuevo gasto, pago, detalle) */
+.hoja-caja { background: var(--fondo); }
+.hoja-cab { background: var(--principal); border-bottom: 0; color: #fff; }
+.hoja-cab .btn-txt { color: #fff; }
+.hoja-cuerpo { padding-top: 0; }
+.monto-grande {
+  background: var(--principal); color: #fff; font-size: 2.6rem; margin: 0 -16px 14px;
+  padding: 4px 16px 18px; border-radius: 0 0 24px 24px;
+}
+.monto-grande.sin-valor { color: #7F96BE; }
+.monto-grande.txt-ok { color: #9FE3C1; }
+.hoja-cuerpo > .centro.sub:first-of-type { margin-top: -4px; }
+.cat { border: 0; border-radius: 14px; box-shadow: var(--sombra); background: var(--superficie); }
+.cat .ico { color: var(--acento); }
+.cat[aria-pressed="true"] { background: var(--acento); color: #fff; }
+.selectores select, .desc, .sel-cuotas, .fecha-input { border-radius: 12px; border-color: var(--borde); }
+.teclado button { border: 0; border-radius: 14px; box-shadow: 0 1px 3px rgba(10, 31, 68, .06); }
+.teclado button:active { background: var(--acento-claro); }
+.hoja-pie { border-top: 0; box-shadow: 0 -4px 16px rgba(10, 31, 68, .06); }
+.reparto, .tabla-envoltura { border: 0; border-radius: var(--radio); box-shadow: var(--sombra); }
+
+/* Ventana de confirmación y aviso flotante */
+.modal-caja { border-radius: 20px; box-shadow: 0 12px 32px rgba(10, 31, 68, .2); }
+.toast { background: var(--principal); border-radius: 12px; }
+.banda-actualizar { background: var(--acento); }

@@ -101,13 +101,21 @@ try {
       movimientos: [m('a', '2026-03-01', 300000, 3, 'Prueba diferida'), m('b', '2026-03-05', 50000, 1, 'Prueba 1 cuota')],
       atajos: [], recordatorios: [], ui: { asistenteCompleto: true, ultimoRespaldo: '2026-03-19T00:00:00Z' } }));
   })()`);
+  // Se espera a que el service worker termine de activarse ANTES de recargar.
+  // Si se recarga en medio de la activación, esa carga queda sin control
+  // (comportamiento normal del navegador) y la prueba fallaba de forma intermitente.
+  await hasta('navigator.serviceWorker.ready.then(r => r.active && r.active.state === "activated")', 15000);
   await enviar('Page.reload');
   await hasta('document.querySelector(".cifra")');
 
   // 1) Service worker instalado y controlando la página, SIN recargarla sola
   await evaluar('window.__marca = "sin-recargar"');
+  const t0 = Date.now();
   const swOk = await hasta('navigator.serviceWorker.controller !== null', 15000);
-  anotar('Service worker registrado y activo', swOk);
+  const estadoSW = await evaluar(`navigator.serviceWorker.getRegistration().then(r => r
+    ? 'instalando=' + (r.installing?.state || '-') + ' esperando=' + (r.waiting?.state || '-') + ' activo=' + (r.active?.state || '-')
+    : 'sin registro')`).catch(e => 'error: ' + e.message);
+  anotar('Service worker registrado y activo', swOk, `${Date.now() - t0} ms · ${estadoSW}`);
   await espera(1000);
   anotar('La primera instalación no recarga la página (no se pierde lo escrito)',
     await evaluar('window.__marca === "sin-recargar"'));

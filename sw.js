@@ -1,9 +1,9 @@
 // Service worker: guarda los archivos de la app para que funcione sin internet.
-// IMPORTANTE: cada vez que se publique un cambio, sube el número de VERSION.
-// Así el celular detecta la nueva versión y muestra "Nueva versión disponible".
-// Los datos del usuario están en LocalStorage y no se tocan al actualizar.
+// IMPORTANTE: cada vez que se publique un cambio, sube el nÃºmero de VERSION.
+// AsÃ­ el celular detecta la nueva versiÃ³n y muestra "Nueva versiÃ³n disponible".
+// Los datos del usuario estÃ¡n en LocalStorage y no se tocan al actualizar.
 
-const VERSION = '1.0.2';
+const VERSION = '1.0.3';
 const CACHE = 'control-tarjeta-' + VERSION;
 const ARCHIVOS = [
   './',

@@ -135,6 +135,8 @@ function tarjetaVacia() {
 function render() {
   const nav = $('#nav');
   const t = tarjeta();
+  // Solo para el diseño: permite estilos propios por pantalla (franja azul en Inicio)
+  document.body.dataset.pantalla = (!datos.ui.asistenteCompleto || !t) ? 'asistente' : pantalla;
   if (!datos.ui.asistenteCompleto || !t) {
     nav.hidden = true;
     $('#titulo').textContent = 'Configuración inicial';
@@ -213,7 +215,7 @@ function vistaInicio() {
 
   const al = e.alerta;
   const alerta = al.supera ? `<div class="alerta-abono" role="alert">
-      <p><strong>Abona ${pesos(al.abonar)} antes del ${fechaLarga(e.abierto.corte)}</strong>
+      <p><strong>Abona <span class="monto-alerta">${pesos(al.abonar)}</span> antes del ${fechaLarga(e.abierto.corte)}</strong>
       para cerrar el corte en ${porcentaje(t.objetivoUso)} de tu cupo.</p>
       ${faltan > 0 ? `<p class="sub">Incluye los ${pesos(faltan)} que faltan de la factura del ${fechaLarga(c.corte)}.</p>` : ''}
       <p class="sub">Hoy tu deuda al corte sería ${pesos(e.deudaAlCorte)} (${Math.round(al.usoAlCorte * 100)} % del cupo). ${ESTIMADO}</p>
@@ -229,15 +231,15 @@ function vistaInicio() {
       <ul>${recs.map(r => `<li>${esc(r.texto)}</li>`).join('')}</ul>
     </details>` : '';
 
-  return `${avisoRespaldo}
-  <section class="tarjeta">
+  return `<section class="tarjeta factura">
     <div class="cab"><h2>Factura del ${fechaLarga(c.corte)}</h2>${ESTIMADO}</div>
     <p class="cifra">${pesos(c.total + c.pendientesAnteriores)}</p>
     ${estadoCerrada}
-    ${c.total || c.pendientesAnteriores ? `<button class="btn sec" data-accion="nuevo-pago">Registrar pago</button>` : ''}
+    ${c.total || c.pendientesAnteriores ? `<button class="btn ${c.pagada ? 'borde' : 'acento'}" data-accion="nuevo-pago">Registrar pago</button>` : ''}
   </section>
 
   ${alerta}
+  ${avisoRespaldo}
 
   <section class="tarjeta">
     <div class="cab"><h2>Próximo corte: ${fechaLarga(e.abierto.corte)}</h2>${ESTIMADO}</div>
