@@ -1,8 +1,8 @@
-{
+﻿{
   "name": "control-tarjeta-nu",
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node tests/motor.test.mjs"
+    "test": "node tests/motor.test.mjs && node tests/respaldo.test.mjs"
   }
 }

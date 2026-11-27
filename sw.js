@@ -3,7 +3,7 @@
 // Así el celular detecta la nueva versión y muestra "Nueva versión disponible".
 // Los datos del usuario están en LocalStorage y no se tocan al actualizar.
 
-const VERSION = '1.0.1';
+const VERSION = '1.0.2';
 const CACHE = 'control-tarjeta-' + VERSION;
 const ARCHIVOS = [
   './',

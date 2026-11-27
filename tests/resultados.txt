@@ -92,6 +92,15 @@ OK     14. Pago 18-mar de $ 350.000: interés y simulador sobre capital real
    ✓ Simulador 25-mar: total                        $ 44.908   esperado $ 44.908
    ✓ Simulador 14-abr (día 30) = interés de la cuota        $ 1.278   esperado $ 1.278
 
+OK     15. Mismo pago de $ 350.000 pero el 20-mar (lo que se vio en pantalla)
+   ✓ Interés 5 días sobre 200.000                      $ 708   esperado $ 708
+   ✓ Interés cuota 2/3: 5 d s/ 200.000 + 25 d s/ real        $ 1.501   esperado $ 1.501
+   ✓ A capital extra                                $ 55.514   esperado $ 55.514
+   ✓ Capital real pendiente desde 20-mar            $ 44.486   esperado $ 44.486
+   ✓ Simulador 20-mar: capital                      $ 44.486   esperado $ 44.486
+   ✓ Simulador 20-mar: intereses (5 días s/ 200.000)          $ 708   esperado $ 708
+   ✓ Simulador 20-mar: total                        $ 45.194   esperado $ 45.194
+
 OK     9. Cambio de tasa: la compra anterior conserva la suya
    ✓ Compra con 28,99 %: interés                     $ 2.129   esperado $ 2.129
    ✓ Compra con 32 %: interés                        $ 2.323   esperado $ 2.323
@@ -114,4 +123,4 @@ OK     12. Simulador de pago anticipado
    ✓ Intereses hasta 20-abr                            $ 354   esperado $ 354
    ✓ Total para saldar                             $ 100.354   esperado $ 100.354
 
-14 casos, 14 correctos, 0 fallas.
+15 casos, 15 correctos, 0 fallas.

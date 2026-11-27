@@ -5,14 +5,16 @@ import { calcularEstado, simularPagoAnticipado } from './motor/factura.js';
 import { hoyTexto, diasEntre, corteDeCompra, corteDelMes, aFecha, aTexto } from './motor/ciclos.js';
 import { perfilDe, perfilNu } from './perfiles/nu.js';
 import {
-  cargar, guardar, nuevoId, armarRespaldo, leerRespaldo, protegerAlmacenamiento, CATEGORIAS,
+  cargarConEstado, guardar, nuevoId, armarRespaldo, leerRespaldo, protegerAlmacenamiento, CATEGORIAS,
   guardarCopiaAntesDeImportar, leerCopiaAntesDeImportar, borrarCopiaAntesDeImportar,
 } from './store.js';
 import { pesos, miles, numPct, porcentaje, leerPesos, leerPorcentaje, fechaLarga, fechaCorta, esc } from './formato.js';
 import { icono } from './iconos.js';
 
 // ---------------------------------------------------------------- estado
-let datos = cargar();
+const carga = cargarConEstado();
+let datos = carga.datos;
+let datosDanados = carga.danado; // se muestra un aviso en vez de arrancar el asistente en silencio
 let pantalla = 'inicio';
 let asistente = { paso: 0, borrador: null };
 let hoja = null;            // hoja abierta (gasto, pago, detalle)
@@ -152,7 +154,12 @@ function vistaAsistente() {
   if (!asistente.borrador) asistente.borrador = tarjetaVacia();
   const p = asistente.paso;
   const campos = CAMPOS.filter(c => c.paso === p).map(c => campoHtml(c, leer(asistente.borrador, c.clave))).join('');
-  return `<div class="asistente" id="form-asistente">
+  const avisoDanado = datosDanados ? `<div class="alerta-abono" role="alert">
+      <p><strong>Hubo un problema con tus datos. Se guardó una copia. Importa tu último respaldo.</strong></p>
+      <button class="btn pri" data-accion="importar">Importar respaldo</button>
+      <p class="sub">Si no tienes respaldo, puedes configurar la tarjeta de nuevo aquí abajo.</p>
+    </div>` : '';
+  return `${avisoDanado}<div class="asistente" id="form-asistente">
     <p class="paso-n">Paso ${p + 1} de ${PASOS.length}</p>
     <div class="barra-pasos"><span style="width:${((p + 1) / PASOS.length) * 100}%"></span></div>
     <h1>${PASOS[p].titulo}</h1>
@@ -213,7 +220,7 @@ function vistaInicio() {
     </div>` : '';
 
   const usado = Math.min(1, t.cupo ? e.cupoUsado / t.cupo : 0);
-  const atajos = datos.atajos.map(a => `<button class="atajo" data-accion="atajo" data-id="${a.id}">
+  const atajos = datos.atajos.map(a => `<button class="atajo" data-accion="atajo" data-id="${esc(a.id)}">
       <span>${esc(a.nombre)}</span><strong>${pesos(a.monto)}</strong></button>`).join('');
 
   const recs = datos.recordatorios.filter(r => r.activo && r.texto.trim());
@@ -290,11 +297,11 @@ function itemMovimiento(m) {
   const titulo = esPago ? 'Pago a la tarjeta' : (m.descripcion || nombreCat(m.categoria));
   const detalles = [fechaCorta(m.fecha)];
   if (!esPago) {
-    if ((m.cuotas || 1) > 1) detalles.push(`${m.cuotas} cuotas`);
+    if ((m.cuotas || 1) > 1) detalles.push(`${Number(m.cuotas) || 1} cuotas`);
     if (m.tipo === 'internacional') detalles.push('Internacional');
     if (m.tipo === 'avance') detalles.push('Avance');
   }
-  return `<li><button class="mov" data-accion="detalle" data-id="${m.id}">
+  return `<li><button class="mov" data-accion="detalle" data-id="${esc(m.id)}">
     <span class="mov-ico ${esPago ? 'es-pago' : ''}">${icono(esPago ? 'pago' : m.categoria)}</span>
     <span class="mov-txt"><span class="mov-tit">${esc(titulo)}</span><span class="sub">${detalles.join(' · ')}</span></span>
     <span class="mov-monto ${esPago ? 'txt-ok' : ''}">${esPago ? '- ' : ''}${pesos(m.monto)}</span>
@@ -323,11 +330,11 @@ function vistaConfig() {
   <section class="tarjeta">
     <h2>Gastos rápidos</h2>
     <p class="sub">Botones de 1 toque en Inicio. Se guardan con la fecha de hoy y a 1 cuota.</p>
-    ${datos.atajos.map(a => `<div class="fila-edit" data-atajo="${a.id}">
+    ${datos.atajos.map(a => `<div class="fila-edit" data-atajo="${esc(a.id)}">
       <input data-atajo-campo="nombre" value="${esc(a.nombre)}" aria-label="Nombre" placeholder="Nombre">
       <span class="campo-entrada mini"><span class="pre">$</span><input data-atajo-campo="monto" inputmode="numeric" value="${miles(a.monto)}" aria-label="Valor"></span>
       <select data-atajo-campo="categoria" aria-label="Categoría">${CATEGORIAS.map(c => `<option value="${c.id}"${c.id === a.categoria ? ' selected' : ''}>${c.nombre}</option>`).join('')}</select>
-      <button class="btn-txt peligro" data-accion="borrar-atajo" data-id="${a.id}">Quitar</button>
+      <button class="btn-txt peligro" data-accion="borrar-atajo" data-id="${esc(a.id)}">Quitar</button>
     </div>`).join('')}
     <button class="btn sec" data-accion="agregar-atajo">Agregar botón</button>
   </section>
@@ -335,11 +342,11 @@ function vistaConfig() {
   <section class="tarjeta">
     <h2>Recordatorios</h2>
     <p class="sub">Aparecen plegados al final de Inicio. Puedes cambiarlos o apagarlos.</p>
-    ${datos.recordatorios.map(r => `<div class="fila-rec" data-rec="${r.id}">
+    ${datos.recordatorios.map(r => `<div class="fila-rec" data-rec="${esc(r.id)}">
       <textarea data-rec-campo="texto" rows="2" aria-label="Texto del recordatorio">${esc(r.texto)}</textarea>
       <div class="fila-rec-pie">
         <label class="interruptor"><input type="checkbox" data-rec-campo="activo"${r.activo ? ' checked' : ''}> Mostrar</label>
-        <button class="btn-txt peligro" data-accion="borrar-rec" data-id="${r.id}">Quitar</button>
+        <button class="btn-txt peligro" data-accion="borrar-rec" data-id="${esc(r.id)}">Quitar</button>
       </div>
     </div>`).join('')}
     <button class="btn sec" data-accion="agregar-rec">Agregar recordatorio</button>
@@ -445,11 +452,11 @@ function hojaRegistro() {
             <select data-hoja="tipoMov">${tipos.map(([v, n]) =>
               `<option value="${v}"${h.tipoMov === v ? ' selected' : ''}>${n}</option>`).join('')}</select></label>`}
         </div>
-        ${fechaSel === 'otra' || h.verFecha ? `<input type="date" class="fecha-input" data-hoja="fecha" value="${h.fecha}" max="2100-12-31" aria-label="Fecha">` : ''}
+        ${fechaSel === 'otra' || h.verFecha ? `<input type="date" class="fecha-input" data-hoja="fecha" value="${esc(h.fecha)}" max="2100-12-31" aria-label="Fecha">` : ''}
         ${esPago ? '' : `<input class="desc" data-hoja="descripcion" placeholder="Descripción (opcional)" value="${esc(h.descripcion)}" maxlength="60">`}
       </div>
       <div class="teclado">${teclas.map(k => `<button data-accion="tecla" data-k="${k}" aria-label="${k === 'borrar' ? 'Borrar un número' : k}">${k === 'borrar' ? '←' : k}</button>`).join('')}</div>
-      ${h.id ? `<button class="btn-txt peligro centro" data-accion="borrar-mov" data-id="${h.id}">${esPago ? 'Borrar este pago' : 'Borrar este gasto'}</button>` : ''}
+      ${h.id ? `<button class="btn-txt peligro centro" data-accion="borrar-mov" data-id="${esc(h.id)}">${esPago ? 'Borrar este pago' : 'Borrar este gasto'}</button>` : ''}
     </div>
     <div class="hoja-pie">
       <button class="btn pri grande" data-accion="${esPago ? 'guardar-pago' : 'guardar-gasto'}" ${listo ? '' : 'disabled'}>
@@ -465,7 +472,7 @@ function hojaDetalle() {
   const cab = `<div class="hoja-cab">
       <button class="btn-txt" data-accion="cerrar-hoja">Cerrar</button>
       <h2>${m.tipo === 'pago' ? 'Pago' : 'Gasto'}</h2>
-      <button class="btn-txt" data-accion="editar" data-id="${m.id}">Editar</button>
+      <button class="btn-txt" data-accion="editar" data-id="${esc(m.id)}">Editar</button>
     </div>`;
 
   if (m.tipo === 'pago') {
@@ -520,7 +527,7 @@ function hojaDetalle() {
     <p class="centro sub">${esc(m.descripcion || nombreCat(m.categoria))} · ${fechaLarga(m.fecha, true)}</p>
     <ul class="reparto">
       <li><span>Tipo</span><strong>${{ nacional: 'Compra nacional', internacional: 'Compra internacional', avance: 'Avance' }[m.tipo]}</strong></li>
-      <li><span>Cuotas</span><strong>${m.cuotas || 1}</strong></li>
+      <li><span>Cuotas</span><strong>${Number(m.cuotas) || 1}</strong></li>
       <li><span>Se cobra en el corte del</span><strong>${fechaLarga(plan.primerCorte)}</strong></li>
       <li><span>Paga antes del</span><strong>${fechaLarga(plan.limitePrimerPago)}</strong></li>
       <li><span>Días de plazo</span><strong>${plan.diasPlazo}</strong></li>
@@ -602,6 +609,7 @@ function importar() {
       return;
     }
     datos = r.datos;
+    datosDanados = false;
     datos.ui.asistenteCompleto = datos.tarjetas.length > 0;
     datos.ui.ultimoRespaldo = r.exportado || datos.ui.ultimoRespaldo;
     guardarTodo();
@@ -647,6 +655,7 @@ const acciones = {
     datos.tarjetas = [b];
     datos.tarjetaActiva = b.id;
     datos.ui.asistenteCompleto = true;
+    datosDanados = false;
     guardarTodo();
     asistente = { paso: 0, borrador: null };
     pantalla = 'inicio';

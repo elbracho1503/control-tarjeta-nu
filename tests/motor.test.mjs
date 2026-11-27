@@ -233,6 +233,29 @@ caso('14. Pago 18-mar de $ 350.000: interés y simulador sobre capital real', ve
   ver('Simulador 14-abr (día 30) = interés de la cuota', sCorte.intereses, lin.interes);
 });
 
+caso('15. Mismo pago de $ 350.000 pero el 20-mar (lo que se vio en pantalla)', ver => {
+  const t = tarjeta();
+  const dif = mov('nacional', '2026-03-01', 300000, 3);
+  const c1 = mov('nacional', '2026-03-05', 50000);
+  const c2 = mov('nacional', '2026-03-17', 40000);
+  const p = mov('pago', '2026-03-20', 350000);
+  const movs = [dif, c1, c2, p];
+  // Cálculo independiente: 5 días sobre 200.000 (15→20 mar) y 25 días sobre el capital real
+  const R = 350000 - (50000 + 100000 + I(300000, 14));
+  let extra = 0;
+  for (let k = 0; k < 50; k++) extra = Math.min(100000, R - (140000 + I(200000, 5) + I(100000 - extra, 25)));
+  const K = 100000 - extra;
+  const e = calcularEstado(t, movs, '2026-03-20');
+  ver('Interés 5 días sobre 200.000', I(200000, 5), 708);
+  ver('Interés cuota 2/3: 5 d s/ 200.000 + 25 d s/ real', e.abierto.lineas.find(l => l.id === dif.id).interes, I(200000, 5) + I(K, 25));
+  ver('A capital extra', e.pagos[0].aCapital[0]?.monto, extra);
+  ver('Capital real pendiente desde 20-mar', e.compras.find(z => z.id === dif.id).capitalPendiente, K);
+  const s = simularPagoAnticipado(t, movs, dif.id, '2026-03-20');
+  ver('Simulador 20-mar: capital', s.capitalPendiente, K);
+  ver('Simulador 20-mar: intereses (5 días s/ 200.000)', s.intereses, 708);
+  ver('Simulador 20-mar: total', s.total, K + 708);
+});
+
 caso('9. Cambio de tasa: la compra anterior conserva la suya', ver => {
   const t = tarjeta({ tasaEA: 0.32 });
   const vieja = mov('nacional', '2026-03-05', 300000, 2, { tasaEA: 0.2899 });
